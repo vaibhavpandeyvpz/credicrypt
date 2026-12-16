@@ -1,0 +1,49 @@
+name: Publish to npm
+on:
+  push:
+    tags:
+      - "v[0-9]*"
+      - "[0-9]*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: npm-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    uses: ./.github/workflows/ci.yml
+
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: npm-package
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
+      - name: Check package identity and select npm channel
+        run: |
+          tar -xOf creditcrypt-*.tgz package/package.json > manifest.json
+          node --input-type=commonjs <<'NODE'
+          const { name, version } = require("./manifest.json");
+          const tag = process.env.GITHUB_REF_NAME;
+          if (name !== "creditcrypt" || ![version, "v" + version].includes(tag)) {
+            throw new Error(`Tag ${tag} does not match ${name}@${version}`);
+          }
+          const channel = version.includes("-") ? "next" : "latest";
+          require("node:fs").appendFileSync(process.env.GITHUB_ENV, `CHANNEL=${channel}\n`);
+          NODE
+      - name: Publish the verified tarball
+        run: npm publish creditcrypt-*.tgz --ignore-scripts --access public --provenance --tag "$CHANNEL"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
