@@ -1,4 +1,4 @@
-# Contributing to creditcrypt
+# Contributing to credicrypt
 
 Use the [issue tracker](https://github.com/vaibhavpandeyvpz/credicrypt/issues) for bugs and feature requests. For vulnerabilities, follow [SECURITY.md](SECURITY.md).
 

@@ -1,4 +1,4 @@
-# Publishing creditcrypt
+# Publishing credicrypt
 
 [Publish to npm](.github/workflows/publish.yml) runs on pushed version tags. For example, package version `0.1.0` accepts `v0.1.0` or `0.1.0`. Use one tag per release. Stable versions publish to `latest` and prereleases such as `v0.2.0-rc.1` publish to `next`.
 
@@ -7,7 +7,7 @@
 Protect release tags in GitHub so only authorized maintainers can create them. Review workflow changes before tagging. Use GitHub-hosted runners for publishing.
 
 1. For a first publication without a trusted publisher, configure a temporary GitHub Actions secret named `NPM_TOKEN`. Use a short-lived granular npm token authorized to create the public package and publish noninteractively. Revoke the token and remove the secret after bootstrap. Alternatively, publish the initial package interactively with npm and start tag automation on the next version.
-2. In npm's settings for `creditcrypt`, add a [GitHub Actions trusted publisher](https://docs.npmjs.com/trusted-publishers/) with owner `vaibhavpandeyvpz`, repository `credicrypt`, workflow filename `publish.yml` and no environment. Allow direct `npm publish`. Staged publishing alone will not run this release flow.
+2. In npm's settings for `credicrypt`, add a [GitHub Actions trusted publisher](https://docs.npmjs.com/trusted-publishers/) with owner `vaibhavpandeyvpz`, repository `credicrypt`, workflow filename `publish.yml` and no environment. Allow direct `npm publish`. Staged publishing alone will not run this release flow.
 3. With trusted publishing configured, leave `NPM_TOKEN` unset. The publish job requests an OIDC identity and publishes with provenance. Keep the package repository URL aligned with the GitHub repository.
 
 ## Prepare a release
@@ -33,4 +33,4 @@ git push origin v0.1.0
 
 Watch [GitHub Actions](https://github.com/vaibhavpandeyvpz/credicrypt/actions/workflows/publish.yml). All nine CI combinations must succeed. The publish job checks the package name and version inside the tested tarball before publishing it without lifecycle scripts.
 
-Check the package and distribution tags with `npm view creditcrypt version dist-tags`. Review the package page for provenance. Published npm versions are immutable. If a job failed after upload, check the registry before retrying. Use a new version for corrections.
+Check the package and distribution tags with `npm view credicrypt version dist-tags`. Review the package page for provenance. Published npm versions are immutable. If a job failed after upload, check the registry before retrying. Use a new version for corrections.

@@ -2,7 +2,7 @@
 
 ## Reporting a vulnerability
 
-Please report suspected vulnerabilities privately to [Vaibhav Pandey](mailto:contact@vaibhavpandey.com) with “creditcrypt security” in the subject. Keep sensitive details out of public issues and pull requests.
+Please report suspected vulnerabilities privately to [Vaibhav Pandey](mailto:contact@vaibhavpandey.com) with “credicrypt security” in the subject. Keep sensitive details out of public issues and pull requests.
 
 Include the package and Node.js versions, operating system, affected backend, expected behavior, impact and a minimal reproduction using synthetic credentials. Remove secrets, private identifiers, logs containing authorization headers and cloud configuration files.
 

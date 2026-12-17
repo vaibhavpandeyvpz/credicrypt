@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import assert from "node:assert/strict";
-import { CredentialStore } from "creditcrypt";
-import { nativeBackend } from "creditcrypt/native";
+import { CredentialStore } from "credicrypt";
+import { nativeBackend } from "credicrypt/native";
 
 const store = new CredentialStore(nativeBackend(), randomUUID());
 const key = ["integration", "temporary"];

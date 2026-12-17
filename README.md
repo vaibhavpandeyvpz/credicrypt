@@ -1,7 +1,7 @@
-# creditcrypt
+# credicrypt
 
 [![CI](https://github.com/vaibhavpandeyvpz/credicrypt/actions/workflows/ci.yml/badge.svg)](https://github.com/vaibhavpandeyvpz/credicrypt/actions/workflows/ci.yml)
-[![npm version](https://img.shields.io/npm/v/creditcrypt.svg?color=cb3837&logo=npm)](https://www.npmjs.com/package/creditcrypt)
+[![npm version](https://img.shields.io/npm/v/credicrypt.svg?color=cb3837&logo=npm)](https://www.npmjs.com/package/credicrypt)
 [![Node.js 22.13+](https://img.shields.io/badge/Node.js-%E2%89%A522.13-43853d?logo=nodedotjs&logoColor=white)](https://nodejs.org/)
 [![TypeScript declarations](https://img.shields.io/badge/TypeScript-types_included-3178c6?logo=typescript&logoColor=white)](#api)
 [![Coverage threshold](https://img.shields.io/badge/coverage_threshold-100%25-168354)](https://github.com/vaibhavpandeyvpz/credicrypt/blob/main/vitest.config.ts)
@@ -18,15 +18,15 @@ Store passwords and API tokens in the operating system's credential vault or a c
 Install the native adapter's peer dependency alongside the package.
 
 ```sh
-npm install creditcrypt @napi-rs/keyring
+npm install credicrypt @napi-rs/keyring
 ```
 
 Save this as `example.mjs` and run `node example.mjs`. The example uses a temporary namespace and removes its sample credential on exit.
 
 ```js
 import { randomUUID } from "node:crypto";
-import { CredentialStore } from "creditcrypt";
-import { nativeBackend } from "creditcrypt/native";
+import { CredentialStore } from "credicrypt";
+import { nativeBackend } from "credicrypt/native";
 
 const store = new CredentialStore(nativeBackend(), randomUUID());
 
@@ -56,14 +56,14 @@ const app = new CredentialStore(nativeBackend(), "hooman");
 
 Choose one backend per store. Install only the optional peer dependencies for the backends you use.
 
-| Storage                                                                     | Import from                       | Peer dependency                   |
-| --------------------------------------------------------------------------- | --------------------------------- | --------------------------------- |
-| Windows Credential Manager, macOS Keychain, Linux Secret Service            | `creditcrypt/native`              | `@napi-rs/keyring`                |
-| [AWS Secrets Manager](#aws-secrets-manager)                                 | `creditcrypt/aws-secrets-manager` | `@aws-sdk/client-secrets-manager` |
-| [AWS Systems Manager Parameter Store](#aws-systems-manager-parameter-store) | `creditcrypt/aws-ssm`             | `@aws-sdk/client-ssm`             |
-| [Google Cloud Secret Manager](#google-cloud-secret-manager)                 | `creditcrypt/gcp-secret-manager`  | `@google-cloud/secret-manager`    |
-| [Azure Key Vault](#azure-key-vault)                                         | `creditcrypt/azure-key-vault`     | `@azure/keyvault-secrets`         |
-| [Your own storage](#custom-backend)                                         | `creditcrypt`                     | None                              |
+| Storage                                                                     | Import from                      | Peer dependency                   |
+| --------------------------------------------------------------------------- | -------------------------------- | --------------------------------- |
+| Windows Credential Manager, macOS Keychain, Linux Secret Service            | `credicrypt/native`              | `@napi-rs/keyring`                |
+| [AWS Secrets Manager](#aws-secrets-manager)                                 | `credicrypt/aws-secrets-manager` | `@aws-sdk/client-secrets-manager` |
+| [AWS Systems Manager Parameter Store](#aws-systems-manager-parameter-store) | `credicrypt/aws-ssm`             | `@aws-sdk/client-ssm`             |
+| [Google Cloud Secret Manager](#google-cloud-secret-manager)                 | `credicrypt/gcp-secret-manager`  | `@google-cloud/secret-manager`    |
+| [Azure Key Vault](#azure-key-vault)                                         | `credicrypt/azure-key-vault`     | `@azure/keyvault-secrets`         |
+| [Your own storage](#custom-backend)                                         | `credicrypt`                     | None                              |
 
 Linux requires a D-Bus session and a Secret Service provider such as GNOME Keyring. A locked or unavailable vault can reject operations. The native adapter never falls back to a local file or another provider.
 
@@ -125,18 +125,18 @@ SSM reserves top-level names beginning with `aws` or `ssm`, regardless of case. 
 
 ## Cloud backends
 
-Install `creditcrypt` and the SDK for your chosen provider. Pass in a configured SDK client to control authentication, region, retries, and endpoints. The caller owns the client and its lifecycle.
+Install `credicrypt` and the SDK for your chosen provider. Pass in a configured SDK client to control authentication, region, retries, and endpoints. The caller owns the client and its lifecycle.
 
 ### AWS Secrets Manager
 
 ```sh
-npm install creditcrypt @aws-sdk/client-secrets-manager
+npm install credicrypt @aws-sdk/client-secrets-manager
 ```
 
 ```ts
 import { SecretsManagerClient } from "@aws-sdk/client-secrets-manager";
-import { CredentialStore } from "creditcrypt";
-import { awsSecretsManager } from "creditcrypt/aws-secrets-manager";
+import { CredentialStore } from "credicrypt";
+import { awsSecretsManager } from "credicrypt/aws-secrets-manager";
 
 const client = new SecretsManagerClient({ region: "us-east-1" });
 const store = new CredentialStore(awsSecretsManager(client), "my-cli");
@@ -147,13 +147,13 @@ Uses ListSecrets, GetSecretValue, PutSecretValue, CreateSecret, DescribeSecret, 
 ### AWS Systems Manager Parameter Store
 
 ```sh
-npm install creditcrypt @aws-sdk/client-ssm
+npm install credicrypt @aws-sdk/client-ssm
 ```
 
 ```ts
 import { SSMClient } from "@aws-sdk/client-ssm";
-import { CredentialStore } from "creditcrypt";
-import { awsSsm } from "creditcrypt/aws-ssm";
+import { CredentialStore } from "credicrypt";
+import { awsSsm } from "credicrypt/aws-ssm";
 
 const client = new SSMClient({ region: "us-east-1" });
 const store = new CredentialStore(awsSsm(client), "my-cli");
@@ -164,13 +164,13 @@ Uses DescribeParameters, GetParameter with decryption, PutParameter with overwri
 ### Google Cloud Secret Manager
 
 ```sh
-npm install creditcrypt @google-cloud/secret-manager
+npm install credicrypt @google-cloud/secret-manager
 ```
 
 ```ts
 import { SecretManagerServiceClient } from "@google-cloud/secret-manager";
-import { CredentialStore } from "creditcrypt";
-import { gcpSecretManager } from "creditcrypt/gcp-secret-manager";
+import { CredentialStore } from "credicrypt";
+import { gcpSecretManager } from "credicrypt/gcp-secret-manager";
 
 const client = new SecretManagerServiceClient();
 const store = new CredentialStore(
@@ -184,14 +184,14 @@ Uses ListSecrets, AccessSecretVersion with the latest alias, AddSecretVersion, C
 ### Azure Key Vault
 
 ```sh
-npm install creditcrypt @azure/keyvault-secrets @azure/identity
+npm install credicrypt @azure/keyvault-secrets @azure/identity
 ```
 
 ```ts
 import { DefaultAzureCredential } from "@azure/identity";
 import { SecretClient } from "@azure/keyvault-secrets";
-import { CredentialStore } from "creditcrypt";
-import { azureKeyVault } from "creditcrypt/azure-key-vault";
+import { CredentialStore } from "credicrypt";
+import { azureKeyVault } from "credicrypt/azure-key-vault";
 
 const client = new SecretClient(
   "https://my-vault.vault.azure.net",
@@ -207,7 +207,7 @@ Grant get, set, list and delete permissions for the operations you use. Listing 
 Implement `CredentialBackend` with three async methods. Optionally implement `validate(value, field)` to reject unsupported names with a TypeError or RangeError, and `list(prefix)` to yield matching IDs. Calling `store.list()` without this capability rejects. The default key format is `service--account` or `namespace--service--account`. Set `separator` to `":"` or `"/"` to change it and `root` to `"/"` for absolute paths. The list prefix can be empty. The following in-memory example is useful for tests.
 
 ```ts
-import { CredentialStore, type CredentialBackend } from "creditcrypt";
+import { CredentialStore, type CredentialBackend } from "credicrypt";
 
 const values = new Map<string, string>();
 const backend: CredentialBackend = {

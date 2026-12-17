@@ -33,17 +33,31 @@ jobs:
           package-manager-cache: false
       - name: Check package identity and select npm channel
         run: |
-          tar -xOf creditcrypt-*.tgz package/package.json > manifest.json
+          tar -xOf credicrypt-*.tgz package/package.json > manifest.json
           node --input-type=commonjs <<'NODE'
           const { name, version } = require("./manifest.json");
           const tag = process.env.GITHUB_REF_NAME;
-          if (name !== "creditcrypt" || ![version, "v" + version].includes(tag)) {
+          if (name !== "credicrypt" || ![version, "v" + version].includes(tag)) {
             throw new Error(`Tag ${tag} does not match ${name}@${version}`);
           }
           const channel = version.includes("-") ? "next" : "latest";
           require("node:fs").appendFileSync(process.env.GITHUB_ENV, `CHANNEL=${channel}\n`);
           NODE
       - name: Publish the verified tarball
-        run: npm publish creditcrypt-*.tgz --ignore-scripts --access public --provenance --tag "$CHANNEL"
+        run: npm publish credicrypt-*.tgz --ignore-scripts --access public --provenance --tag "$CHANNEL"
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Verify the renamed package and retire the old name
+        if: github.ref_name == 'v0.2.1'
+        run: |
+          mkdir registry-check
+          for attempt in {1..12}; do
+            if npm pack credicrypt@latest --ignore-scripts --pack-destination registry-check; then
+              break
+            fi
+            sleep 5
+          done
+          cmp credicrypt-0.2.1.tgz registry-check/credicrypt-0.2.1.tgz
+          npm deprecate creditcrypt "Renamed to credicrypt. Run npm uninstall creditcrypt and npm install credicrypt, then replace creditcrypt with credicrypt in all imports, including subpaths."
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
