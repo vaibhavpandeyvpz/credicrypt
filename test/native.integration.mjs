@@ -40,3 +40,22 @@ if (process.platform === "win32") {
     await windowsStore.remove("git", "Alice");
   }
 }
+
+const service = randomUUID();
+const direct = new CredentialStore(nativeBackend());
+const scoped = new CredentialStore(nativeBackend(), randomUUID());
+try {
+  await direct.set(service, "temporary", "without namespace");
+  await scoped.set(service, "temporary", "with namespace");
+  assert.equal(await direct.get(service, "temporary"), "without namespace");
+  assert.equal(await scoped.get(service, "temporary"), "with namespace");
+  assert.deepEqual(await direct.list({ service }), [
+    { service, account: "temporary" },
+  ]);
+  assert.deepEqual(await scoped.list(), [{ service, account: "temporary" }]);
+} finally {
+  await Promise.all([
+    direct.remove(service, "temporary"),
+    scoped.remove(service, "temporary"),
+  ]);
+}

@@ -1,6 +1,6 @@
 {
   "name": "creditcrypt",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Cross-platform Node.js credential storage with native keychains, AWS Secrets Manager, SSM Parameter Store, Google Cloud Secret Manager and Azure Key Vault.",
   "keywords": [
     "credentials",

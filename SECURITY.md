@@ -10,4 +10,4 @@ Include the package and Node.js versions, operating system, affected backend, ex
 
 Report unexpected disclosure, cross-namespace access, incorrect handling of backend failures or problems with published packages. Include the affected release and whether you reproduced the issue on the latest version.
 
-The library sends string values to the backend selected by the application. Resource names contain readable identifiers. A namespace groups entries and does not replace vault permissions. Native listing can load secret values inside the binding even though the public listing API returns names only.
+The library sends string values to the backend selected by the application. Resource names contain readable identifiers. A namespace groups entries and does not replace vault permissions. Listing inspects credential metadata and returns service and account names. An unscoped store can match credentials created by other applications. Choose a distinct namespace and avoid bulk operations on unfamiliar entries.

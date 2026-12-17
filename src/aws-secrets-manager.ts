@@ -25,6 +25,7 @@ export function awsSecretsManager(
     throw error;
   }
   return {
+    separator: "/",
     validate: providerValidator(
       "AWS Secrets Manager",
       /^[a-zA-Z0-9_+=.@/-]+$/,
@@ -35,7 +36,7 @@ export function awsSecretsManager(
       do {
         const page = await client.send(
           new ListSecretsCommand({
-            Filters: [{ Key: "name", Values: [prefix] }],
+            Filters: prefix ? [{ Key: "name", Values: [prefix] }] : undefined,
             NextToken,
           }),
         );

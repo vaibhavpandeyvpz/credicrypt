@@ -4,11 +4,10 @@ import { expect, it, vi } from "vitest";
 import {
   CredentialStore,
   credentialId,
-  legacyCredentialId,
   type CredentialBackend,
 } from "../src/index.js";
 import { nativeBackend } from "../src/native.js";
-import { AsyncEntry, findCredentialsAsync } from "@napi-rs/keyring";
+import { AsyncEntry } from "@napi-rs/keyring";
 
 const entry = vi.hoisted(() => ({
   getPassword: vi.fn(),
@@ -16,7 +15,6 @@ const entry = vi.hoisted(() => ({
   deleteCredential: vi.fn(),
 }));
 vi.mock("@napi-rs/keyring", () => ({
-  findCredentialsAsync: vi.fn(),
   AsyncEntry: vi.fn(
     class {
       static withTarget: () => typeof entry = vi.fn(() => entry);
@@ -64,48 +62,51 @@ it("uses async native operations and pins Secret Service", async () => {
   const backend = nativeBackend();
   entry.getPassword.mockResolvedValue("value");
   entry.deleteCredential.mockResolvedValue(true);
-  await backend.set("key", "value");
+  await backend.set("service:key", "value");
   expect(entry.setPassword).toHaveBeenCalledWith("value");
-  expect(await backend.get("key")).toBe("value");
-  expect(await backend.remove("key")).toBe(true);
-  expect(AsyncEntry).toHaveBeenCalledWith("creditcrypt", "key", {
+  expect(await backend.get("service:key")).toBe("value");
+  expect(await backend.remove("service:key")).toBe(true);
+  expect(AsyncEntry).toHaveBeenCalledWith("service", "key", {
     linux: { store: "secret-service" },
   });
   entry.getPassword.mockRejectedValue(new Error("locked"));
-  await expect(backend.get("key")).rejects.toThrow("locked");
+  await expect(backend.get("service:key")).rejects.toThrow("locked");
 });
 
-it("keeps resource names stable across releases", () => {
-  expect(legacyCredentialId("service", "account")).toBe(
-    "creditcrypt_v1_2ffa3782e7f2a48cc0566d228a0bce5d7c2032258b37e6e2e0453fe2359a268d",
-  );
+it("rejects incomplete native keys before opening the vault", async () => {
+  const store = nativeBackend();
+  for (const key of ["key", ":account", "service:"])
+    expect(() => store.get(key)).toThrow("service:account");
 });
 
-it("scopes native enumeration and returns metadata only", async () => {
-  const store = new CredentialStore(nativeBackend(), "work");
-  vi.mocked(findCredentialsAsync).mockResolvedValue([
-    { account: "github--alice", password: "private" },
-  ]);
-  expect(await store.list()).toEqual([{ service: "github", account: "alice" }]);
-  expect(findCredentialsAsync).toHaveBeenCalledWith("creditcrypt--work");
-  await store.set("github", "alice", "secret");
-  expect(AsyncEntry).toHaveBeenCalledWith(
-    "creditcrypt--work",
-    "github--alice",
-    { linux: { store: "secret-service" } },
-  );
+it("maps native entries to a service and account", async () => {
+  const backend = nativeBackend();
+  await new CredentialStore(backend, "work").set("github", "alice", "secret");
+  expect(AsyncEntry).toHaveBeenCalledWith("work:github", "alice", {
+    linux: { store: "secret-service" },
+  });
+  await new CredentialStore(backend).set("github", "alice", "secret");
+  expect(AsyncEntry).toHaveBeenCalledWith("github", "alice", {
+    linux: { store: "secret-service" },
+  });
 });
-
 it("disambiguates Windows targets while preserving visible account names", async () => {
   vi.mocked(platform).mockReturnValue("win32");
-  const store = new CredentialStore(nativeBackend(), "Work");
-  await store.set("github", "Alice", "sample");
-  expect(AsyncEntry.withTarget).toHaveBeenCalledWith(
-    "github--%41%lice.creditcrypt--%57%ork",
-    "creditcrypt--Work",
-    "github--Alice",
+  const backend = nativeBackend();
+  await new CredentialStore(backend, "hooman").set(
+    "crypt",
+    "encryption_key",
+    "sample",
   );
-  vi.mocked(findCredentialsAsync).mockResolvedValue([]);
-  expect(await store.list()).toEqual([]);
-  expect(findCredentialsAsync).toHaveBeenCalledWith("creditcrypt--%57%ork");
+  expect(AsyncEntry.withTarget).toHaveBeenCalledWith(
+    "hooman:crypt:encryption_key",
+    "hooman:crypt",
+    "encryption_key",
+  );
+  await new CredentialStore(backend).set("github", "Alice", "sample");
+  expect(AsyncEntry.withTarget).toHaveBeenCalledWith(
+    "github:%41%lice",
+    "github",
+    "Alice",
+  );
 });

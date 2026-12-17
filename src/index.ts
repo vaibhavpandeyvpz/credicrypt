@@ -1,5 +1,3 @@
-import { createHash } from "node:crypto";
-
 export interface Credential {
   service: string;
   account: string;
@@ -13,6 +11,8 @@ export interface ListOptions {
 
 /** Keys are resource IDs. Reject on provider failure, including access denied. */
 export interface CredentialBackend {
+  readonly separator?: "--" | "/" | ":";
+  readonly root?: "/";
   get(key: string): Promise<string | null>;
   set(key: string, password: string): Promise<void>;
   remove(key: string): Promise<boolean>;
@@ -43,60 +43,58 @@ function name(
   backend?: CredentialBackend,
 ) {
   validate(value, field);
-  if (/^-|-$|--/.test(value))
-    throw new TypeError(field + " cannot start or end with - or contain --");
+  const separator = backend?.separator ?? "--";
+  if (separator === "--" ? /^-|-$|--/.test(value) : value.includes(separator))
+    throw new TypeError(
+      field + " conflicts with the reserved separator " + separator,
+    );
   backend?.validate?.(value, field);
   return value;
 }
 
-function prefix(namespace: string) {
-  return "creditcrypt--" + namespace + "--";
+function prefix(namespace?: string, backend?: CredentialBackend) {
+  const root = backend?.root ?? "";
+  return namespace === undefined
+    ? root
+    : root +
+        name(namespace, "namespace", backend) +
+        (backend?.separator ?? "--");
 }
 
-/** Lookup helper for migration from hashed IDs. These cannot be enumerated. */
-export function legacyCredentialId(
+function resource(
+  base: string,
   service: string,
   account: string,
-  namespace = "default",
-): string {
-  return (
-    "creditcrypt_v1_" +
-    createHash("sha256")
-      .update(JSON.stringify([namespace, service, account]))
-      .digest("hex")
-  );
+  backend?: CredentialBackend,
+) {
+  const key =
+    base +
+    name(service, "service", backend) +
+    (backend?.separator ?? "--") +
+    name(account, "account", backend);
+  backend?.validate?.(key, "key");
+  return key;
 }
-
+/** Use the same backend as the store to format provider-specific IDs. */
 export function credentialId(
   service: string,
   account: string,
-  namespace = "default",
+  namespace?: string,
+  backend?: CredentialBackend,
 ): string {
-  return (
-    prefix(name(namespace, "namespace")) +
-    name(service, "service") +
-    "--" +
-    name(account, "account")
-  );
+  return resource(prefix(namespace, backend), service, account, backend);
 }
 
 export class CredentialStore {
   readonly #backend: CredentialBackend;
   readonly #prefix: string;
-  constructor(backend: CredentialBackend, namespace = "default") {
+  constructor(backend: CredentialBackend, namespace?: string) {
     this.#backend = backend;
-    this.#prefix = prefix(name(namespace, "namespace", backend));
+    this.#prefix = prefix(namespace, backend);
   }
   #key(service: string, account: string) {
-    const key =
-      this.#prefix +
-      name(service, "service", this.#backend) +
-      "--" +
-      name(account, "account", this.#backend);
-    this.#backend.validate?.(key, "key");
-    return key;
-  }
-  /** Returns null when the credential is absent. */
+    return resource(this.#prefix, service, account, this.#backend);
+  } /** Returns null when the credential is absent. */
   async get(service: string, account: string): Promise<string | null> {
     return this.#backend.get(this.#key(service, account));
   }
@@ -124,7 +122,9 @@ export class CredentialStore {
     const matches: Credential[] = [];
     for await (const key of await this.#backend.list(this.#prefix)) {
       if (!key.startsWith(this.#prefix) || seen.has(key)) continue;
-      const parts = key.slice(this.#prefix.length).split("--");
+      const parts = key
+        .slice(this.#prefix.length)
+        .split(this.#backend.separator ?? "--");
       if (parts.length !== 2) continue;
       const s = parts[0]!,
         a = parts[1]!;

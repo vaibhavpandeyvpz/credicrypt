@@ -41,7 +41,16 @@ try {
 }
 ```
 
-In an application, use a stable namespace such as `"my-cli"` so future sessions can find the same credentials.
+The namespace is optional. Omit it to use just the service and account. Pick a stable namespace when multiple applications share a vault.
+
+```ts
+const direct = new CredentialStore(nativeBackend());
+const app = new CredentialStore(nativeBackend(), "hooman");
+
+// Windows targets for the same service and account
+// direct.get("crypt", "encryption_key") → crypt:encryption_key
+// app.get("crypt", "encryption_key")    → hooman:crypt:encryption_key
+```
 
 ## Backends
 
@@ -60,7 +69,7 @@ Linux requires a D-Bus session and a Secret Service provider such as GNOME Keyri
 
 ## API
 
-`new CredentialStore(backend, namespace?)` identifies each secret by namespace, service, and account. The value is a single nonempty string. The namespace defaults to `"default"`.
+`new CredentialStore(backend, namespace?)` identifies each secret by namespace, service, and account. The value is a single nonempty string. Omitting the namespace adds no prefix. Passing `"default"` explicitly creates a distinct namespace. An empty string is invalid.
 
 | Call                              | Promise result                                            |
 | --------------------------------- | --------------------------------------------------------- |
@@ -83,40 +92,36 @@ await store.list({ service: "github", search: "ali" });
 
 The service and account filters match exactly. Search matches a case-insensitive substring in either field. All supplied filters must match. The optional limit is a nonnegative safe integer applied after filtering and deduplication. Zero skips the provider call. Cloud adapters follow pagination and stop when the limit is reached.
 
-Only the selected namespace is returned. Cloud adapters read metadata, so a listed secret may have no readable version. The native binding loads credentials for that namespace, including passwords, internally. The library returns only service and account names. Listing can require additional permissions or a vault unlock.
+A namespaced store returns only entries for that namespace. An unscoped store returns only two-part names. **Other applications can use the same names.** Use a distinct namespace to reduce collisions and check entries before updating or removing them.
+
+Listing inspects metadata and returns only service and account names. A listed secret may have no readable version. Native enumeration uses Windows `cmdkey.exe`, macOS `/usr/bin/security` or Linux `/usr/bin/busctl` with JSON support. These tools may inspect metadata across the vault before filtering. Reads, writes and removals use the native binding directly.
 
 ## Names and validation
 
-`credentialId("github", "alice", "my-cli")` returns `creditcrypt--my-cli--github--alice`. Names are visible to anyone with metadata access. Keep sensitive values in the password. Native entries use the service `creditcrypt--my-cli` and account `github--alice`. Windows uses a separate case-safe lookup target.
+Names follow **[namespace →] service → account**. The backend determines the separator. No library name is added. Here are the resulting names for service `crypt` and account `encryption_key`.
 
-All inputs must be nonempty well-formed Unicode strings without NUL. The namespace, service and account cannot contain `--` or start or end with a hyphen. The store validates these fields and the full ID before passing a key to a provider. The following limits include the prefix and separators.
+| Backend                                 | With namespace `hooman`                          | Without a namespace                       |
+| --------------------------------------- | ------------------------------------------------ | ----------------------------------------- |
+| Windows Credential Manager              | `hooman:crypt:encryption_key`                    | `crypt:encryption_key`                    |
+| macOS Keychain and Linux Secret Service | Service `hooman:crypt`, account `encryption_key` | Service `crypt`, account `encryption_key` |
+| AWS Secrets Manager                     | `hooman/crypt/encryption_key`                    | `crypt/encryption_key`                    |
+| AWS SSM Parameter Store                 | `/hooman/crypt/encryption_key`                   | `/crypt/encryption_key`                   |
+| Google Cloud Secret Manager             | `hooman--crypt--encryption_key`                  | `crypt--encryption_key`                   |
+| Azure Key Vault (use `encryption-key`)  | `hooman--crypt--encryption-key`                  | `crypt--encryption-key`                   |
 
-| Backend               | Allowed name characters                   |                Maximum ID length |
-| --------------------- | ----------------------------------------- | -------------------------------: |
-| Native                | Unicode except control characters and `*` | 513 UTF-16 units (library limit) |
-| AWS Secrets Manager   | ASCII letters, digits and `_+=.@/-`       |                              512 |
-| AWS SSM               | ASCII letters, digits and `_.-`           |                             1011 |
-| Google Secret Manager | ASCII letters, digits and `_-`            |                              255 |
-| Azure Key Vault       | Lowercase ASCII letters, digits and `-`   |                              127 |
+Use `credentialId(service, account, namespace?, backend?)` to preview a logical key. Without a backend it uses `--`. Pass `undefined` for an omitted namespace when supplying a backend. Windows escapes uppercase letters and some special characters in its internal target to keep case-sensitive names distinct. The account field stays literal.
 
-Azure uses case-insensitive identifiers. The adapter requires lowercase names to avoid aliases. Provider-specific payload and environment limits still apply. Provider errors reject the promise. Avoid logging passwords and raw SDK requests.
+All names and secrets must be nonempty, well-formed Unicode strings without NUL. Each name component must exclude the backend's separator. With `--`, leading and trailing hyphens are also reserved. Secrets may contain separators. The following limits apply to the full logical ID, including separators.
 
-### Migrating hashed names
+| Backend               | Allowed characters per name component          |                Maximum ID length |
+| --------------------- | ---------------------------------------------- | -------------------------------: |
+| Native                | Unicode except control characters, `*` and `:` | 513 UTF-16 units (library limit) |
+| AWS Secrets Manager   | ASCII letters, digits and `_+=.@-`             |                              512 |
+| AWS SSM               | ASCII letters, digits and `_.-`                |                             1011 |
+| Google Secret Manager | ASCII letters, digits and `_-`                 |                              255 |
+| Azure Key Vault       | Lowercase ASCII letters, digits and `-`        |                              127 |
 
-Earlier `creditcrypt_v1_` keys cannot be enumerated or resolved automatically. For each known pair, use the original backend and namespace to read the old value, then save it under a valid new name. Check for existing values first. The example leaves the original intact.
-
-```ts
-import { CredentialStore, legacyCredentialId } from "creditcrypt";
-import { nativeBackend } from "creditcrypt/native";
-
-const backend = nativeBackend();
-const store = new CredentialStore(backend, "my-cli");
-const oldKey = legacyCredentialId("github", "alice", "my-cli");
-const value = await backend.get(oldKey);
-if (value !== null && (await store.get("github", "alice")) === null) {
-  await store.set("github", "alice", value);
-}
-```
+SSM reserves top-level names beginning with `aws` or `ssm`, regardless of case. Azure identifiers are case-insensitive. Use lowercase and choose a hyphenated account explicitly. Invalid names are rejected without silently replacing characters. Provider-specific payload and environment limits still apply.
 
 ## Cloud backends
 
@@ -199,7 +204,7 @@ Grant get, set, list and delete permissions for the operations you use. Listing 
 
 ## Custom backend
 
-Implement `CredentialBackend` with three async methods. Optionally implement `validate(value, field)` to reject unsupported names with a TypeError or RangeError, and `list(prefix)` to yield matching IDs. Calling store.list() without this capability rejects. The following in-memory example is useful for tests.
+Implement `CredentialBackend` with three async methods. Optionally implement `validate(value, field)` to reject unsupported names with a TypeError or RangeError, and `list(prefix)` to yield matching IDs. Calling `store.list()` without this capability rejects. The default key format is `service--account` or `namespace--service--account`. Set `separator` to `":"` or `"/"` to change it and `root` to `"/"` for absolute paths. The list prefix can be empty. The following in-memory example is useful for tests.
 
 ```ts
 import { CredentialStore, type CredentialBackend } from "creditcrypt";

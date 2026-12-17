@@ -30,7 +30,7 @@ export function gcpSecretManager(
     async *list(prefix) {
       for await (const secret of client.listSecretsAsync({
         parent,
-        filter: "name:" + prefix,
+        ...(prefix ? { filter: "name:" + prefix } : {}),
       })) {
         const id = secret.name?.split("/").pop();
         if (id?.startsWith(prefix)) yield id;

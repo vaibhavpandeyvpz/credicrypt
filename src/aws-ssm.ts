@@ -10,7 +10,13 @@ import type { CredentialBackend } from "./index.js";
 
 export function awsSsm(client: SSMClient, keyId?: string): CredentialBackend {
   return {
-    validate: providerValidator("SSM", /^[a-zA-Z0-9_.-]+$/, 1011),
+    separator: "/",
+    root: "/",
+    validate: providerValidator(
+      "SSM",
+      /^(?!\/(?:aws|ssm))[a-zA-Z0-9_./-]+$/i,
+      1011,
+    ),
     async *list(prefix) {
       let NextToken: string | undefined;
       do {

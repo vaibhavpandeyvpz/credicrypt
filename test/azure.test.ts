@@ -1,7 +1,7 @@
 import { it, expect, vi } from "vitest";
 import { azureKeyVault } from "../src/azure-key-vault.js";
 import { CredentialStore } from "../src/index.js";
-const key = "creditcrypt--default--github--alice";
+const key = "github--alice";
 function setup() {
   const client = {
     getSecret: vi.fn(),
@@ -48,4 +48,21 @@ it("only maps SecretNotFound to absence", async () => {
     await expect(store.get("github", "alice")).rejects.toBe(error);
     await expect(store.remove("github", "alice")).rejects.toBe(error);
   }
+});
+
+it("filters Azure names by namespace and never normalizes underscores", async () => {
+  const { client } = setup();
+  const store = new CredentialStore(azureKeyVault(client as never), "hooman");
+  client.listPropertiesOfSecrets.mockReturnValue([
+    { name: key },
+    { name: "hooman--crypt--encryption-key" },
+    { name: "other--crypt--key" },
+  ]);
+  expect(await store.list()).toEqual([
+    { service: "crypt", account: "encryption-key" },
+  ]);
+  await expect(store.set("crypt", "encryption_key", "value")).rejects.toThrow(
+    "account",
+  );
+  expect(client.setSecret).not.toHaveBeenCalled();
 });
